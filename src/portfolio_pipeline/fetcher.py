@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import random
-import re
 import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit, urlunsplit
@@ -44,26 +43,6 @@ def validate_article_result(
                 f"Article redirected from {requested_host} to unrelated host {final_host}",
                 result.status_code,
             )
-
-    if not expected_title:
-        return
-    heading_match = re.search(r"(?m)^#{1,2}\s+(.+?)\s*#*\s*$", result.markdown)
-    if not heading_match:
-        return
-    ignored_words = {"a", "an", "and", "for", "how", "in", "is", "of", "on", "the", "to", "with"}
-    expected_words = {
-        word
-        for word in re.findall(r"[a-z0-9]+", expected_title.casefold())
-        if word not in ignored_words
-    }
-    heading_words = {
-        word
-        for word in re.findall(r"[a-z0-9]+", heading_match.group(1).casefold())
-        if word not in ignored_words
-    }
-    overlap = len(expected_words & heading_words) / max(1, len(expected_words))
-    if len(expected_words) >= 3 and overlap < 0.2:
-        raise FetchError("Fetched page heading does not match the portfolio article title")
 
 
 class ArticleFetcher:
@@ -154,8 +133,6 @@ class ArticleFetcher:
             try:
                 result = self._fetch_via_scrape_do(url)
             except FetchError as scrape_error:
-                if scrape_error.status_code in {404, 410}:
-                    raise
                 try:
                     result = self._fetch_direct_fallback(url)
                 except FetchError as fallback_error:

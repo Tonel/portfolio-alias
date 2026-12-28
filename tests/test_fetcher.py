@@ -37,28 +37,13 @@ def test_article_result_rejects_cross_domain_redirects() -> None:
         )
 
 
-def test_article_result_rejects_unrelated_short_page_heading() -> None:
+def test_article_result_accepts_different_page_heading() -> None:
     result = FetchResult("# SmartBear Blog", 200, "scrape.do-api")
-    with pytest.raises(FetchError, match="heading does not match"):
-        validate_article_result(
-            "https://reflect.run/articles/everything-you-need-to-know/",
-            "Everything you need to know about NoSuchElementException in Selenium",
-            result,
-        )
-
-
-def test_article_result_rejects_unrelated_long_page_heading() -> None:
-    result = FetchResult(
-        "# SmartBear Blog: Find the Best Testing Tools and Improve Quality",
-        200,
-        "scrape.do-api",
+    validate_article_result(
+        "https://reflect.run/articles/everything-you-need-to-know/",
+        "Everything you need to know about NoSuchElementException in Selenium",
+        result,
     )
-    with pytest.raises(FetchError, match="heading does not match"):
-        validate_article_result(
-            "https://reflect.run/articles/everything-you-need-to-know/",
-            "Everything you need to know about NoSuchElementException in Selenium",
-            result,
-        )
 
 
 def test_article_result_accepts_matching_article_heading() -> None:
@@ -86,3 +71,25 @@ def test_direct_markdown_fetch_returns_the_response(monkeypatch: pytest.MonkeyPa
     )
     assert result.markdown == "# Expected article title"
     assert result.final_url == "https://scrape.do/blog/expected-article.md"
+
+
+def test_scrape_do_404_uses_direct_fallback_before_marking_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    article_fetcher = fetcher.ArticleFetcher("token", request_delay=0)
+
+    def scrape_do_404(_url: str) -> FetchResult:
+        raise FetchError("Article is no longer available", 404)
+
+    result = FetchResult(
+        "# Kaggle article",
+        200,
+        "curl_cffi",
+        "https://www.kaggle.com/code/brightdataml/example",
+    )
+    monkeypatch.setattr(article_fetcher, "_fetch_via_scrape_do", scrape_do_404)
+    monkeypatch.setattr(article_fetcher, "_fetch_direct_fallback", lambda _url: result)
+
+    assert article_fetcher.fetch("https://www.kaggle.com/code/brightdataml/example").markdown == (
+        "# Kaggle article"
+    )
