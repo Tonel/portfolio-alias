@@ -165,13 +165,13 @@ then `added_at`.
 ## Publishing the dashboard
 
 Portfolio data is refreshed manually with `portfolio-atlas sync`; there is no scheduled
-portfolio-sync workflow or GitHub Actions deployment workflow. To publish manually, copy
-`data/portfolio.sqlite3` to `web/data/portfolio.sqlite3` and deploy the `web/` directory using your
-chosen hosting method.
+portfolio-sync workflow or GitHub Actions deployment workflow. To publish with GitHub Pages, open
+**Settings → Pages**, choose **Deploy from a branch**, select `main` or `master`, and choose
+`/(root)`. The dashboard files and `data/portfolio.sqlite3` are at paths served from the repository
+root.
 
-Downloaded Markdown under `articles/` is local and git-ignored. The separate operational log
-database is also ignored and is not included in the web-facing data. Keep `.env`, private exports,
-and API credentials out of the deployed directory.
+Downloaded Markdown under `articles/` is local and git-ignored. Keep `.env`, private exports, and
+operational logs out of the repository and deployed site.
 
 ## Development checks
 

@@ -539,8 +539,7 @@ async function loadPortfolioDatabase() {
   const SQL = await window.initSqlJs({
     locateFile: (filename) => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${filename}`,
   });
-  let response = await fetch("./data/portfolio.sqlite3");
-  if (!response.ok) response = await fetch("../data/portfolio.sqlite3");
+  const response = await fetch("./data/portfolio.sqlite3");
   if (!response.ok) throw new Error(`Database request failed (${response.status})`);
   const database = new SQL.Database(new Uint8Array(await response.arrayBuffer()));
   try {

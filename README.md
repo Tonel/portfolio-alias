@@ -3,8 +3,8 @@
 Portfolio Atlas builds and displays a dataset from the public
 [technical-articles portfolio](https://github.com/Tonel/technical-articles). It stores article,
 client, platform, date, and metadata records in SQLite; downloaded article Markdown and operational
-logs are kept separately. The responsive dashboard is a static site in `web/` and is published
-with GitHub Pages.
+logs are kept separately. The responsive dashboard is a static site in the repository root and can
+be published with GitHub Pages.
 
 ## Requirements
 
@@ -83,9 +83,9 @@ repository root whenever the source portfolio changes:
    python -m ruff format --check src tests
    ```
 
-4. Commit and push the updated database with any intended code or dashboard changes. There is no
-   GitHub Actions deployment workflow. To publish manually, copy `data/portfolio.sqlite3` to
-   `web/data/portfolio.sqlite3` and deploy the `web/` directory using your chosen hosting method.
+4. Commit and push the updated database with any intended code or dashboard changes. To publish
+   with GitHub Pages, open **Settings → Pages**, choose **Deploy from a branch**, select `main` or
+   `master`, and choose `/(root)`. There is no GitHub Actions deployment workflow.
 
 Useful sync variations:
 
@@ -109,7 +109,7 @@ count to between one and five.
 
 ## Dashboard
 
-The static dashboard lives in `web/`. It includes publication metrics, timeline charts, client/site
+The static dashboard lives in the repository root. It includes publication metrics, timeline charts, client/site
 and topic breakdowns, and a searchable, filterable article index. It reads the SQLite database in
 the browser using SQLite WASM. Dark mode is the default for new visitors; the theme toggle saves an
 explicit preference in the browser.
@@ -120,11 +120,12 @@ To preview the current local database, serve the repository over HTTP:
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000/web/`. Do not open `web/index.html` directly from the filesystem:
+Then open `http://localhost:8000/`. Do not open `index.html` directly from the filesystem:
 the browser needs HTTP to load the database.
 
-Only the static files and database you deliberately deploy are public. Downloaded Markdown under
-`articles/`, local operational logs, `.env`, and private exports should stay local and are git-ignored.
+The root Pages source publishes files committed to the repository root, including
+`data/portfolio.sqlite3`. Downloaded Markdown under `articles/`, local operational logs, `.env`, and
+private exports should stay local and are git-ignored.
 
 ## Optional Medium export
 
