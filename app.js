@@ -15,6 +15,10 @@ const state = {
 
 const $ = (selector) => document.querySelector(selector);
 const formatNumber = new Intl.NumberFormat("en-US");
+const BYLINE_MILESTONE = 1000;
+const BYLINE_CELEBRATION_MAX = 1050;
+const BYLINE_MILESTONE_KEY = "portfolio-byline-milestone-1000";
+let confettiLibraryPromise;
 const formatDate = (date) => new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 const escaped = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -64,12 +68,107 @@ function renderMetrics(data) {
   $("#metric-total").textContent = formatNumber.format(data.articles.length);
   $("#metric-byline").textContent = formatNumber.format(byline);
   $("#metric-ghost").textContent = formatNumber.format(ghost);
-  $("#metric-reach").textContent = "40+";
+  $("#metric-reach").textContent = `${formatNumber.format(Math.round((data.clientCount + 5) / 10) * 10)}+`;
   const generated = dateOf(data.generatedAt);
   $("#updated-label").textContent = generated
     ? `DATA UPDATED ${generated.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" }).toUpperCase()}`
     : "DATA SNAPSHOT";
+  return byline;
+}
 
+function celebrateBylineMilestone(byline) {
+  const metric = $("#metric-byline")?.closest(".metric");
+  if (byline >= BYLINE_MILESTONE) metric?.classList.add("milestone-achieved");
+
+  const testMode = new URLSearchParams(window.location.search).get("celebrate") === "1000";
+  const inCelebrationWindow = byline >= BYLINE_MILESTONE && byline <= BYLINE_CELEBRATION_MAX;
+  if (!testMode && !inCelebrationWindow) return;
+  if (!testMode) {
+    try {
+      if (localStorage.getItem(BYLINE_MILESTONE_KEY)) return;
+      localStorage.setItem(BYLINE_MILESTONE_KEY, "shown");
+    } catch {
+      // The milestone should still be celebrated when browser storage is unavailable.
+    }
+  }
+
+  const message = document.createElement("div");
+  message.className = "toast milestone-toast";
+  message.setAttribute("role", "status");
+  message.setAttribute("aria-live", "polite");
+  message.innerHTML = "🤩 <strong>1,000 articles</strong> under my name! A milestone worth celebrating 🎊";
+  document.body.append(message);
+  window.setTimeout(() => message.remove(), 5000);
+  if (metric) {
+    scrollToMilestone(metric);
+    metric.classList.remove("milestone-highlight");
+    void metric.offsetWidth;
+    metric.classList.add("milestone-highlight");
+  }
+
+  loadConfettiLibrary()
+    .then((confetti) => {
+      confetti({
+        particleCount: 150,
+        spread: 105,
+        startVelocity: 48,
+        origin: { y: 0.68 },
+        disableForReducedMotion: !testMode,
+      });
+      window.setTimeout(() => {
+        confetti({
+          particleCount: 90,
+          spread: 125,
+          startVelocity: 38,
+          origin: { y: 0.68 },
+          disableForReducedMotion: !testMode,
+        });
+      }, 250);
+    })
+    .catch(() => {
+      // Keep the milestone message visible if the CDN is unavailable.
+    });
+}
+
+function scrollToMilestone(element) {
+  const targetTop = element.getBoundingClientRect().top + window.scrollY
+    - (window.innerHeight - element.offsetHeight) / 2;
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+  const destination = Math.max(0, Math.min(targetTop, maxScroll));
+  const start = window.scrollY;
+  const distance = destination - start;
+  const startTime = performance.now();
+  const duration = 1000;
+  const root = document.documentElement;
+  const previousScrollBehavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  function animateScroll(now) {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - (1 - progress) ** 3;
+    window.scrollTo(0, start + distance * eased);
+    if (progress < 1) {
+      window.requestAnimationFrame(animateScroll);
+    } else {
+      root.style.scrollBehavior = previousScrollBehavior;
+    }
+  }
+  window.requestAnimationFrame(animateScroll);
+}
+
+function loadConfettiLibrary() {
+  if (typeof window.confetti === "function") return Promise.resolve(window.confetti);
+  if (confettiLibraryPromise) return confettiLibraryPromise;
+  confettiLibraryPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js";
+    script.async = true;
+    script.onload = () => typeof window.confetti === "function"
+      ? resolve(window.confetti)
+      : reject(new Error("Confetti library did not initialize."));
+    script.onerror = () => reject(new Error("Could not load the confetti library."));
+    document.head.append(script);
+  });
+  return confettiLibraryPromise;
 }
 
 function getFiltered() {
@@ -214,8 +313,9 @@ function renderEvolution() {
   }).join("");
   const labels = groups.map((group, index) => {
     const label = state.grain === "year" ? group.key : formatDate(group.date);
-    const show = state.grain === "year" || index === 0 || index === groups.length - 1 || index % Math.ceil(groups.length / 8) === 0;
-    const anchor = index === 0 ? "start" : index === groups.length - 1 ? "end" : "middle";
+    const month = state.grain === "month" ? group.key.split("-")[1] : "";
+    const show = state.grain === "year" || month === "01" || index === groups.length - 1;
+    const anchor = index === groups.length - 1 ? "end" : "middle";
     return show ? `<text x="${x(index)}" y="${height - 6}" text-anchor="${anchor}" fill="var(--muted)" font-size="10" font-family="DM Mono,monospace">${escaped(label)}</text>` : "";
   }).join("");
   const markers = groups.map((group, index) => {
@@ -304,9 +404,9 @@ function renderWebsiteTable(websites) {
   const shown = state.expandedWebsites ? websites : websites.slice(0, 8);
   $("#client-chart-more").hidden = websites.length <= 8;
   $("#client-chart-more").textContent = state.expandedWebsites
-    ? "Show top 8 ↑" : `Show all ${websites.length} websites ↓`;
+    ? "Show top 8 ↑" : `Show all ${websites.length} clients ↓`;
   if (!shown.length) {
-    $("#client-table").innerHTML = '<div class="bar-empty">No websites in this selection.</div>';
+    $("#client-table").innerHTML = '<div class="bar-empty">No clients in this selection.</div>';
     return;
   }
   $("#client-table").innerHTML = `<div class="client-table-scroll"><table class="client-table">
@@ -374,7 +474,8 @@ function renderHighlights() {
 }
 
 function articleBadges(article) {
-  const badges = [article.ghostwriting
+  const platform = article.platformKind === "own_blog" ? "Blog" : article.platform;
+  const badges = [`<span class="badge platform">${escaped(platform || "Platform")}</span>`, article.ghostwriting
     ? '<span class="badge ghost">GHOSTWRITTEN</span>'
     : '<span class="badge byline">BYLINE</span>'];
   if (!article.online) badges.push('<span class="badge offline">OFFLINE</span>');
@@ -425,6 +526,14 @@ function renderAll() {
   renderBreakdowns();
   renderHighlights();
   renderArticles();
+  positionChartsAtLatest();
+}
+
+function positionChartsAtLatest() {
+  if (!window.matchMedia("(max-width: 760px)").matches) return;
+  document.querySelectorAll(".timeline-scroll").forEach((chart) => {
+    chart.scrollLeft = chart.scrollWidth;
+  });
 }
 
 function bindControls() {
@@ -491,6 +600,7 @@ function bindControls() {
     resizeTimer = window.setTimeout(() => {
       renderTimeline();
       renderEvolution();
+      positionChartsAtLatest();
     }, 100);
   });
 }
@@ -514,10 +624,11 @@ async function start() {
     state.articles = data.articles;
     state.clientCount = data.clientCount;
     buildSelects();
-    renderMetrics(data);
+    const byline = renderMetrics(data);
     renderAll();
     document.body.classList.remove("is-loading");
     $("#page-loader").remove();
+    celebrateBylineMilestone(byline);
   } catch (error) {
     $("#updated-label").textContent = "DATA SNAPSHOT NOT FOUND";
     $("#article-list").innerHTML = `<div class="empty-state">Could not load the SQLite portfolio database. Serve the repository over HTTP so the dashboard can read <code>data/portfolio.sqlite3</code>.<br /><small>${escaped(error.message)}</small></div>`;
