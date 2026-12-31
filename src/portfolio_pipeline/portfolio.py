@@ -36,6 +36,7 @@ _KNOWN_OWN_DOMAINS = {
 _KNOWN_PLATFORM_IDS = {"scraping.club": "platform-substack-scraping-club"}
 _KNOWN_AUTHOR_URLS = {
     ("bright-data", "brightdata.com"): "https://brightdata.com/blog/authors/antonello-zanini",
+    ("proxy-seller", "proxy-seller.com"): "https://proxy-seller.com/blog/authors/antonello-zanini/",
     ("built-in", "builtin.com"): "https://builtin.com/authors/antonello-zanini",
     ("dev-to", "dev.to"): "https://dev.to/antozanini",
     ("img-ly", "img.ly"): "https://img.ly/blog/author/antozanini95/",

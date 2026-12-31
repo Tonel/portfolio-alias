@@ -452,7 +452,10 @@ function formatCategoryLabel(value) {
     .join(" ");
 }
 function renderHighlights() {
-  const dated = state.articles.map((article) => effectiveDate(article)).filter(Boolean);
+  const dated = state.articles
+    .map((article) => effectiveDate(article))
+    .filter(Boolean)
+    .sort((a, b) => a - b);
   const months = new Map();
   const years = new Map();
   for (const date of dated) {
@@ -471,6 +474,41 @@ function renderHighlights() {
   $("#stat-active-years").textContent = `${formatNumber.format(years.size)}+`;
   $("#stat-average").textContent = years.size
     ? formatNumber.format(Math.round(dated.length / years.size)) : "—";
+
+  const domains = new Set(state.articles.map((article) => article.platformDomain).filter(Boolean));
+  $("#stat-domains").textContent = formatNumber.format(domains.size);
+
+  if (dated.length) {
+    const first = dated[0];
+    const last = dated.at(-1);
+    const monthSpan = (last.getUTCFullYear() - first.getUTCFullYear()) * 12
+      + last.getUTCMonth() - first.getUTCMonth() + 1;
+    $("#stat-monthly-average").textContent = (dated.length / monthSpan).toFixed(1);
+  } else {
+    $("#stat-monthly-average").textContent = "—";
+  }
+
+  const personalPlatforms = new Set(["dev.to", "hackernoon.com", "medium.com"]);
+  const personalCount = state.articles.filter((article) =>
+    personalPlatforms.has(String(article.platformDomain).toLowerCase())
+  ).length;
+  const externalCount = state.articles.filter((article) =>
+    article.platformKind === "own_blog"
+  ).length;
+  const classifiedCount = personalCount + externalCount;
+  $("#stat-external-share").textContent = classifiedCount
+    ? `${Math.round((externalCount / classifiedCount) * 100)}%` : "—";
+  $("#stat-external-foot").textContent = classifiedCount
+    ? `${Math.round((personalCount / classifiedCount) * 100)}% on Medium, Dev.to, and HackerNoon`
+    : "No classified articles";
+
+  const clientArticleCounts = new Map();
+  for (const article of state.articles) {
+    clientArticleCounts.set(article.client, (clientArticleCounts.get(article.client) ?? 0) + 1);
+  }
+  const repeatClients = [...clientArticleCounts.values()].filter((count) => count > 1).length;
+  $("#stat-repeat-client-share").textContent = clientArticleCounts.size
+    ? `${Math.round((repeatClients / clientArticleCounts.size) * 100)}%` : "—";
 }
 
 function articleBadges(article) {
@@ -650,7 +688,9 @@ async function loadPortfolioDatabase() {
   const SQL = await window.initSqlJs({
     locateFile: (filename) => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${filename}`,
   });
-  const response = await fetch("./data/portfolio.sqlite3");
+  // The SQLite file changes independently of the page assets; don't let browsers
+  // reuse a cached snapshot after a portfolio sync.
+  const response = await fetch("./data/portfolio.sqlite3", { cache: "no-store" });
   if (!response.ok) throw new Error(`Database request failed (${response.status})`);
   const database = new SQL.Database(new Uint8Array(await response.arrayBuffer()));
   try {

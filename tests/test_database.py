@@ -31,9 +31,10 @@ def test_upsert_is_incremental_and_stores_no_markdown_body(tmp_path: Path) -> No
     assert row["markdown_path"] is None
     assert "markdown" not in row.keys() or row["markdown"] is None
     assert row["original_publication_date"] is None
+    assert row["seo_title"] == ""
     assert database.counts() == {"clients": 1, "platforms": 1, "articles": 1}
     with database.connect() as connection:
-        assert connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == 6
+        assert connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == 7
         platform = connection.execute(
             "SELECT client_id, url FROM platforms WHERE domain = 'blog.apify.com'"
         ).fetchone()
@@ -247,7 +248,7 @@ def test_schema_v5_splits_legacy_shared_platforms_by_client(tmp_path: Path) -> N
         ("platform-dev-to--client-one", "client-one", "dev.to", "https://dev.to/"),
         ("platform-dev-to--client-two", "client-two", "dev.to", "https://dev.to/"),
     ]
-    assert version == 6
+    assert version == 7
     assert foreign_key_errors == []
 
 
@@ -264,7 +265,7 @@ def test_schema_v6_normalizes_platform_url_to_homepage(tmp_path: Path) -> None:
                 "blog.apify.com",
             ),
         )
-        connection.execute("DELETE FROM schema_version WHERE version = 6")
+        connection.execute("DELETE FROM schema_version WHERE version >= 6")
 
     PortfolioDatabase(path)
 
@@ -275,7 +276,7 @@ def test_schema_v6_normalizes_platform_url_to_homepage(tmp_path: Path) -> None:
         version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
     assert row["url"] == "https://blog.apify.com/"
     assert row["author_url"] == "https://blog.apify.com/author/antonello/"
-    assert version == 6
+    assert version == 7
 
 
 def test_schema_v4_removes_programming_from_existing_article_topics(tmp_path: Path) -> None:
@@ -303,7 +304,7 @@ def test_schema_v4_removes_programming_from_existing_article_topics(tmp_path: Pa
         version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
     assert row["original_categories"] == '["Engineering"]'
     assert row["categories"] == '["web scraping"]'
-    assert version == 6
+    assert version == 7
 
 
 def test_delete_missing_articles_removes_only_unlisted_rows(tmp_path: Path) -> None:

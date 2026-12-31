@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS articles (
     platform_id TEXT NOT NULL REFERENCES platforms(string_id),
     url TEXT NOT NULL,
     title TEXT NOT NULL,
+    seo_title TEXT NOT NULL DEFAULT '',
     published_at TEXT,
     original_publication_date TEXT,
     updated_at TEXT,
@@ -79,6 +80,10 @@ class PortfolioDatabase:
             }
             if "original_publication_date" not in columns:
                 connection.execute("ALTER TABLE articles ADD COLUMN original_publication_date TEXT")
+            if "seo_title" not in columns:
+                connection.execute(
+                    "ALTER TABLE articles ADD COLUMN seo_title TEXT NOT NULL DEFAULT ''"
+                )
             platform_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(platforms)").fetchall()
             }
@@ -207,6 +212,14 @@ class PortfolioDatabase:
                 )
                 connection.execute(
                     "INSERT INTO schema_version(version, applied_at) VALUES (6, ?)",
+                    (utc_now(),),
+                )
+            latest_version = connection.execute(
+                "SELECT MAX(version) FROM schema_version"
+            ).fetchone()[0]
+            if latest_version is None or latest_version < 7:
+                connection.execute(
+                    "INSERT INTO schema_version(version, applied_at) VALUES (7, ?)",
                     (utc_now(),),
                 )
             connection.execute("PRAGMA foreign_keys = ON")
@@ -408,7 +421,9 @@ class PortfolioDatabase:
                 (path, digest, utc_now(), article_id),
             )
 
-    def set_metadata(self, article_id: str, metadata: ArticleMetadata, status: str) -> None:
+    def set_metadata(
+        self, article_id: str, metadata: ArticleMetadata, status: str, seo_title: str = ""
+    ) -> None:
         now = utc_now()
         # JSON encoding is explicit so arrays round-trip consistently across SQLite clients.
         with self.connect() as connection:
@@ -416,7 +431,7 @@ class PortfolioDatabase:
                 """
                 UPDATE articles
                 SET published_at = ?, updated_at = ?, original_categories = ?,
-                    categories = ?, metadata_status = ?, metadata_processed_at = ?,
+                    categories = ?, seo_title = ?, metadata_status = ?, metadata_processed_at = ?,
                     record_updated_at = ?
                 WHERE string_id = ?
                 """,
@@ -425,6 +440,7 @@ class PortfolioDatabase:
                     metadata.updated_at,
                     json.dumps(metadata.original_categories, ensure_ascii=False),
                     json.dumps(metadata.categories, ensure_ascii=False),
+                    seo_title,
                     status,
                     now,
                     now,

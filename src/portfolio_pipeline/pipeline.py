@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import tempfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -23,6 +24,12 @@ from .portfolio import canonical_url, make_portfolio_articles, parse_portfolio
 
 class PipelineError(RuntimeError):
     pass
+
+
+def extract_seo_title(markdown: str) -> str:
+    """Read the scraped document title metadata emitted by the Markdown fetcher."""
+    match = re.search(r"(?m)^\s*-\s*Title:\s*(.*?)\s*$", markdown)
+    return match.group(1).strip() if match else ""
 
 
 class PortfolioPipeline:
@@ -75,7 +82,9 @@ class PortfolioPipeline:
             self.database.set_markdown(article.article_id, relative_path, digest)
             metadata = extractor.extract(article.title, result.markdown)
             # The file rename and SQLite commit are separate; a retry can safely reuse the path.
-            self.database.set_metadata(article.article_id, metadata, "complete")
+            self.database.set_metadata(
+                article.article_id, metadata, "complete", extract_seo_title(result.markdown)
+            )
             self.logger.info(
                 "article_processed",
                 f"Saved Markdown and extracted article metadata via {result.source}",
